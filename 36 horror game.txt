@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>暗夜迷宮：手電筒逃脫</title>
+    <!-- 引入 Google Fonts 提升中文字體質感 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================
+           基礎樣式與暗黑恐怖氛圍設定
+           ========================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none; /* 防止遊玩時誤選文字 */
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #050508;
+            color: #e2e8f0;
+            font-family: 'Noto Sans TC', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 頂部狀態欄 (HUD) */
+        #hud {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            background: rgba(15, 17, 26, 0.9);
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+            z-index: 10;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+            font-size: 1rem;
+            background: rgba(30, 41, 59, 0.6);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+        }
+
+        /* 手電筒電量條 */
+        .battery-container {
+            width: 100px;
+            height: 14px;
+            background: #1e293b;
+            border-radius: 7px;
+            overflow: hidden;
+            border: 1px solid #475569;
+            position: relative;
+        }
+
+        #battery-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #eab308, #fef08a);
+            transition: width 0.2s ease, background-color 0.3s ease;
+        }
+
+        /* 遊戲主畫布容器 */
+        #game-wrapper {
+            position: relative;
+            width: 95vw;
+            max-width: 800px;
+            height: 65vh;
+            max-height: 600px;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.95), inset 0 0 20px rgba(255, 255, 255, 0.05);
+            border: 2px solid #1e293b;
+            outline: none; /* 聚焦時不顯示預設外框 */
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* 螢幕暗角濾鏡 (增加壓迫感) */
+        .vignette {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 50%, rgba(0, 0, 0, 0.85) 100%);
+            z-index: 5;
+        }
+
+        /* 彈出式覆蓋介面 (開始、過關、失敗) */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(5, 5, 10, 0.92);
+            backdrop-filter: blur(6px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 25px;
+            z-index: 20;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #f8fafc;
+            text-shadow: 0 0 15px rgba(234, 179, 8, 0.6);
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        h2 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #94a3b8;
+            max-width: 500px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+        }
+
+        .controls-info {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid #334155;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            text-align: left;
+            font-size: 0.9rem;
+            color: #cbd5e1;
+        }
+
+        .controls-info div {
+            margin-bottom: 6px;
+        }
+
+        /* 遊戲按鈕設計 */
+        .btn {
+            background: linear-gradient(135deg, #ca8a04, #eab308);
+            color: #090d16;
+            border: none;
+            padding: 12px 32px;
+            font-size: 1.1rem;
+            font-weight: 900;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(234, 179, 8, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            font-family: inherit;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 20px rgba(234, 179, 8, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn-icon {
+            background: rgba(30, 41, 59, 0.8);
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: #334155;
+        }
+
+        /* 遊戲內提示訊息框 (取代 alert) */
+        #toast-msg {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid #eab308;
+            color: #fef08a;
+            padding: 8px 20px;
+            border-radius: 999px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            z-index: 15;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        /* 電腦與手機皆顯示虛擬方向鍵（方便滑鼠或觸控輔助） */
+        #mobile-controls {
+            display: flex;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 12px;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+        }
+
+        .d-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(2, 48px);
+            gap: 6px;
+        }
+
+        .m-btn {
+            background: rgba(30, 41, 59, 0.85);
+            color: #f8fafc;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+        }
+
+        .m-btn:active {
+            background: #475569;
+            transform: scale(0.95);
+        }
+
+        .flash-btn {
+            background: linear-gradient(135deg, #ca8a04, #eab308);
+            color: #090d16;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 12px;
+            font-size: 1.05rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
+            touch-action: manipulation;
+        }
+
+        .flash-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 魔王關火箭炮按鈕樣式 */
+        .rocket-btn {
+            background: linear-gradient(135deg, #dc2626, #f97316) !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.5) !important;
+        }
+
+        /* 魔王血條 HUD */
+        #boss-hud {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 450px;
+            background: rgba(15, 17, 26, 0.9);
+            border: 2px solid #991b1b;
+            border-radius: 10px;
+            padding: 8px 14px;
+            z-index: 12;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+
+        #boss-hp-bg {
+            width: 100%;
+            height: 12px;
+            background: #1e293b;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        #boss-hp-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #991b1b, #ef4444);
+            transition: width 0.15s ease;
+        }
+
+        @media (max-width: 768px) {
+            #game-wrapper {
+                height: 52vh;
+            }
+            h1 { font-size: 1.6rem; }
+        }
+
+        /* ==========================================
+           Jumpscare 突發驚嚇全螢幕覆蓋層與震動特效
+           ========================================== */
+        #jumpscare-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 9999;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            animation: strobe-bg 0.08s infinite;
+        }
+
+        #jumpscare-canvas {
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            animation: violent-shake 0.05s infinite;
+        }
+
+        @keyframes violent-shake {
+            0% { transform: translate(0, 0) scale(1.05) rotate(0deg); }
+            20% { transform: translate(-25px, 20px) scale(1.15) rotate(-3deg); }
+            40% { transform: translate(25px, -25px) scale(1.1) rotate(3deg); }
+            60% { transform: translate(-20px, -15px) scale(1.2) rotate(-2deg); }
+            80% { transform: translate(20px, 25px) scale(1.12) rotate(2deg); }
+            100% { transform: translate(0, 0) scale(1.08) rotate(0deg); }
+        }
+
+        @keyframes strobe-bg {
+            0%, 49% { background-color: #450a0a; }
+            50%, 79% { background-color: #000000; }
+            80%, 100% { background-color: #ffffff; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 頂部狀態列 -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="stat-box" title="目前關卡">
+                <span>🚪 關卡:</span>
+                <span id="level-display" style="color: #38bdf8;">1 / 3</span>
+            </div>
+            <div class="stat-box" title="理智值 (被幽靈抓到會減少)">
+                <span>❤️ 理智:</span>
+                <span id="health-display">❤️❤️❤️</span>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <div class="stat-box" id="objective-box" title="收集3把鑰匙開啟逃生門">
+                <span>🔑 鑰匙:</span>
+                <span id="key-display" style="color: #facc15;">0 / 3</span>
+            </div>
+            <div class="stat-box" title="手電筒剩餘電量">
+                <span>🔦</span>
+                <div class="battery-container">
+                    <div id="battery-bar"></div>
+                </div>
+            </div>
+            <button id="mute-btn" class="btn-icon" title="開啟/關閉音效">🔊</button>
+        </div>
+    </div>
+
+    <!-- 遊戲主畫布區 (加入 tabindex="0" 確保能接收鍵盤焦點) -->
+    <div id="game-wrapper" tabindex="0">
+        <canvas id="gameCanvas" tabindex="0"></canvas>
+        <div class="vignette"></div>
+        <div id="toast-msg">提示訊息</div>
+
+        <!-- 魔王關專用血條 -->
+        <div id="boss-hud" class="hidden">
+            <div style="color: #fca5a5; font-weight: 900; font-size: 0.9rem; letter-spacing: 1px;">👹 深淵夢魘魔王</div>
+            <div id="boss-hp-bg"><div id="boss-hp-bar"></div></div>
+        </div>
+
+        <!-- 開始畫面 -->
+        <div id="start-screen" class="overlay">
+            <h1>🔦 暗夜迷宮：手電筒逃脫</h1>
+            <p>你受困在伸手不見五指的古老迷宮中。觀察幽靈的固定巡邏路線，收集鑰匙逃出迷宮，並在最終層拿起火箭炮擊敗深淵魔王！</p>
+            <div class="controls-info">
+                <div>🕹️ <b>移動：</b>使用 <code>W A S D</code>、<code>方向鍵</code> 或下方虛擬按鍵</div>
+                <div>⚡ <b>第 1~2 關 (空白鍵 Space)：</b>釋放強光脈衝定身巡邏幽靈！</div>
+                <div>🚀 <b>第 3 關魔王戰 (空白鍵 Space)：</b>發射<b>高爆火箭炮</b>轟擊魔王！</div>
+                <div>👻 <b>高能警告：</b>被幽靈或魔王碰觸會觸發 <b>Jumpscare 驚嚇</b>！</div>
+            </div>
+            <button class="btn" onclick="startGame()">進入迷宮</button>
+        </div>
+
+        <!-- 過關畫面 -->
+        <div id="level-screen" class="overlay hidden">
+            <h2 style="color: #4ade80;">✨ 成功逃離這一層！</h2>
+            <p id="level-msg">你打開了沉重的大門，但通往更深處的樓梯正等著你……</p>
+            <button class="btn" id="next-level-btn" onclick="nextLevel()">前往下一層</button>
+        </div>
+
+        <!-- 遊戲結束畫面 -->
+        <div id="gameover-screen" class="overlay hidden">
+            <h2 style="color: #ef4444;">💀 你迷失在黑暗中了……</h2>
+            <p id="gameover-reason">手電筒的最後一絲光芒熄滅了。</p>
+            <button class="btn" onclick="resetGame()">重新挑戰</button>
+        </div>
+
+        <!-- 全破勝利畫面 -->
+        <div id="victory-screen" class="overlay hidden">
+            <h1 style="color: #facc15;">🏆 逃脫成功！</h1>
+            <p>你成功穿越了所有恐怖迷宮，重見天日！你的勇氣與冷靜令人敬佩。</p>
+            <button class="btn" onclick="resetGame()">再玩一次</button>
+        </div>
+    </div>
+
+    <!-- Jumpscare 突發驚嚇全螢幕層 -->
+    <div id="jumpscare-overlay" class="hidden">
+        <canvas id="jumpscare-canvas"></canvas>
+    </div>
+
+    <!-- 虛擬方向鍵與強光按鈕 (支援滑鼠點擊與手機觸控) -->
+    <div id="mobile-controls">
+        <div class="d-pad">
+            <div></div>
+            <button class="m-btn" id="btn-up">▲</button>
+            <div></div>
+            <button class="m-btn" id="btn-left">◀</button>
+            <button class="m-btn" id="btn-down">▼</button>
+            <button class="m-btn" id="btn-right">▶</button>
+        </div>
+        <button class="flash-btn" id="btn-pulse">⚡ 強光</button>
+    </div>
+
+    <script>
+        /* ============================================================================
+           1. 音效合成器 (使用 Web Audio API，不需載入外部 MP3 檔案即可產生恐怖音效)
+           ============================================================================ */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            // 初始化音訊環境 (必須在玩家點擊按鈕後觸發)
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                document.getElementById('mute-btn').textContent = this.muted ? '🔇' : '🔊';
+            }
+
+            // 播放單音節合成音效
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {
+                    console.error("Audio error:", e);
+                }
+            }
+
+            playKey() {
+                this.playTone(587.33, 'sine', 0.15, 0.15); // D5
+                setTimeout(() => this.playTone(880, 'sine', 0.3, 0.15), 100); // A5
+            }
+
+            playBattery() {
+                this.playTone(300, 'triangle', 0.25, 0.15, 600);
+            }
+
+            playPulse() {
+                this.playTone(800, 'sawtooth', 0.4, 0.2, 100);
+            }
+
+            playHurt() {
+                this.playTone(150, 'sawtooth', 0.4, 0.25, 45);
+            }
+
+            playStep() {
+                this.playTone(90, 'triangle', 0.05, 0.03, 40);
+            }
+
+            playWin() {
+                [440, 554, 659, 880].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 'sine', 0.3, 0.15), i * 120);
+                });
+            }
+
+            // 發射火箭炮音效
+            playRocketShoot() {
+                this.playTone(180, 'sawtooth', 0.35, 0.25, 45);
+                this.playTone(420, 'square', 0.15, 0.12, 90);
+            }
+
+            // 火箭炮爆炸音效
+            playExplosion() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    this.playTone(110, 'sawtooth', 0.5, 0.35, 25);
+                    const bufferSize = this.ctx.sampleRate * 0.45;
+                    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) output[i] = Math.random() * 2 - 1;
+                    const whiteNoise = this.ctx.createBufferSource();
+                    whiteNoise.buffer = noiseBuffer;
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(600, now);
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                    whiteNoise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    whiteNoise.start(now);
+                } catch (e) {}
+            }
+
+            // Jumpscare 刺耳恐怖尖叫音效 (使用多重失真振盪器 + 白噪音緩衝區合成)
+            playJumpscare() {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const now = this.ctx.currentTime;
+                    const duration = 1.2;
+
+                    // 1. 產生高頻刺耳尖叫 (多組頻率交錯的鋸齒波與方波)
+                    const freqs = [320, 466, 680, 950, 1420];
+                    freqs.forEach((baseFreq, idx) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+
+                        // 頻率劇烈抖動與下滑，製造非人尖叫感
+                        osc.frequency.setValueAtTime(baseFreq, now);
+                        osc.frequency.linearRampToValueAtTime(baseFreq * 1.6, now + 0.12);
+                        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.45, now + duration);
+
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + duration);
+                    });
+
+                    // 2. 產生爆裂白噪音 (White Noise) 增加衝擊力
+                    const bufferSize = this.ctx.sampleRate * duration;
+                    const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const output = noiseBuffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        output[i] = Math.random() * 2 - 1;
+                    }
+
+                    const whiteNoise = this.ctx.createBufferSource();
+                    whiteNoise.buffer = noiseBuffer;
+
+                    // 帶通濾波器讓噪音聽起來像恐怖嘶吼
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.setValueAtTime(1000, now);
+                    filter.Q.value = 1.5;
+
+                    const noiseGain = this.ctx.createGain();
+                    noiseGain.gain.setValueAtTime(0.45, now);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+                    whiteNoise.connect(filter);
+                    filter.connect(noiseGain);
+                    noiseGain.connect(this.ctx.destination);
+                    whiteNoise.start(now);
+                } catch (e) {
+                    console.error("Jumpscare audio error:", e);
+                }
+            }
+        }
+
+        const sfx = new SoundFX();
+        document.getElementById('mute-btn').addEventListener('click', () => sfx.toggleMute());
+
+        /* ============================================================================
+           2. 畫布初始化與迷宮生成演算法 (遞迴回溯法 Recursive Backtracker)
+           ============================================================================ */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 關卡配置 (前兩關為固定路線幽靈迷宮，第3關為火箭炮魔王戰！)
+        const LEVELS = [
+            { type: 'MAZE', cols: 15, rows: 11, ghosts: 3, ghostSpeed: 1.4, batteries: 3 },
+            { type: 'MAZE', cols: 19, rows: 15, ghosts: 5, ghostSpeed: 1.7, batteries: 4 },
+            { type: 'BOSS', cols: 21, rows: 15, ghosts: 0, ghostSpeed: 0, batteries: 5 }
+        ];
+
+        let currentLevelIdx = 0;
+        let gameState = 'START'; // START, PLAYING, JUMPSCARE, LEVEL_CLEAR, GAMEOVER, VICTORY
+        let tileSize = 40;
+        let maze = []; // 二維陣列：1 代表實體牆壁，0 代表走道，2 代表隱藏可行走的幻影牆
+
+        // 生成隨機完美迷宮，並將死路盡頭與部分牆壁轉化為「隱藏可行走的幻影牆」
+        function generateMaze(cols, rows) {
+            const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+
+            function carve(c, r) {
+                grid[r][c] = 0;
+                const dirs = [
+                    { dc: 0, dr: -2 },
+                    { dc: 2, dr: 0 },
+                    { dc: 0, dr: 2 },
+                    { dc: -2, dr: 0 }
+                ].sort(() => Math.random() - 0.5);
+
+                for (let d of dirs) {
+                    const nc = c + d.dc;
+                    const nr = r + d.dr;
+                    if (nr > 0 && nr < rows - 1 && nc > 0 && nc < cols - 1 && grid[nr][nc] === 1) {
+                        grid[r + d.dr / 2][c + d.dc / 2] = 0;
+                        carve(nc, nr);
+                    }
+                }
+            }
+
+            carve(1, 1);
+
+            // 1. 偵測所有「死路盡頭」，將死路前方的內牆改為隱藏可行走的幻影牆 (2)，解決路不通的問題
+            for (let r = 1; r < rows - 1; r++) {
+                for (let c = 1; c < cols - 1; c++) {
+                    if (grid[r][c] === 0 && !(r === 1 && c === 1)) {
+                        const walls = [];
+                        if (r > 1 && grid[r - 1][c] === 1) walls.push({ r: r - 1, c, nr: r - 2, nc: c });
+                        if (r < rows - 2 && grid[r + 1][c] === 1) walls.push({ r: r + 1, c, nr: r + 2, nc: c });
+                        if (c > 1 && grid[r][c - 1] === 1) walls.push({ r, c: c - 1, nr: r, nc: c - 2 });
+                        if (c < cols - 2 && grid[r][c + 1] === 1) walls.push({ r, c: c + 1, nr: r, nc: c + 2 });
+
+                        // 若周圍有 3 面以上是牆壁，代表這是一條死路
+                        const totalWallSides = (grid[r - 1][c] !== 0 ? 1 : 0) + (grid[r + 1][c] !== 0 ? 1 : 0) +
+                                               (grid[r][c - 1] !== 0 ? 1 : 0) + (grid[r][c + 1] !== 0 ? 1 : 0);
+                        if (totalWallSides >= 3 && walls.length > 0) {
+                            const target = walls[Math.floor(Math.random() * walls.length)];
+                            if (target.nr > 0 && target.nr < rows - 1 && target.nc > 0 && target.nc < cols - 1) {
+                                grid[target.r][target.c] = 2; // 設為隱藏可行走牆壁
+                                if (grid[target.nr][target.nc] === 1) {
+                                    grid[target.nr][target.nc] = 0; // 打通後方空間確保可穿過
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. 額外將約 18% 連接兩條走道的內部牆壁設為「隱藏可行走的幻影牆 (2)」
+            for (let r = 2; r < rows - 2; r++) {
+                for (let c = 2; c < cols - 2; c++) {
+                    if (grid[r][c] === 1 && Math.random() < 0.18) {
+                        const horizontalOpen = grid[r][c - 1] === 0 && grid[r][c + 1] === 0;
+                        const verticalOpen = grid[r - 1][c] === 0 && grid[r + 1][c] === 0;
+                        if (horizontalOpen || verticalOpen) {
+                            grid[r][c] = 2;
+                        }
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        /* ============================================================================
+           3. 遊戲實體定義 (玩家、固定路線幽靈、道具、出口、魔王與火箭炮)
+           ============================================================================ */
+        const player = {
+            x: 60,
+            y: 60,
+            radius: 10,
+            speed: 2.8,
+            angle: 0, // 面朝角度 (手電筒與火箭炮方向)
+            battery: 100, // 0 ~ 100
+            health: 3, // 理智值 (最多3顆愛心)
+            keys: 0,
+            invulnerable: 0, // 無敵幀計時器
+            pulseRadius: 0, // 強光脈衝半徑
+            stepTimer: 0,
+            hasRocketLauncher: false,
+            rocketCooldown: 0
+        };
+
+        let ghosts = [];
+        let items = []; // 包含鑰匙與電池
+        let exitDoor = { x: 0, y: 0, open: false };
+        let boss = null;
+        let rockets = [];
+        let bossProjectiles = [];
+        let explosions = [];
+        let keysPressed = {};
+        let flickerAlpha = 0; // 手電筒閃爍干擾值
+
+        function isMovingUp() {
+            return keysPressed['KeyW'] || keysPressed['ArrowUp'] || keysPressed['w'] || keysPressed['W'];
+        }
+        function isMovingDown() {
+            return keysPressed['KeyS'] || keysPressed['ArrowDown'] || keysPressed['s'] || keysPressed['S'];
+        }
+        function isMovingLeft() {
+            return keysPressed['KeyA'] || keysPressed['ArrowLeft'] || keysPressed['a'] || keysPressed['A'];
+        }
+        function isMovingRight() {
+            return keysPressed['KeyD'] || keysPressed['ArrowRight'] || keysPressed['d'] || keysPressed['D'];
+        }
+
+        /* ============================================================================
+           4. 關卡初始化與物件配置 (包含固定巡邏路線演算法 & 魔王戰場)
+           ============================================================================ */
+        // 為每隻幽靈建立固定的來回巡邏路徑 (沿著走道直線走到盡頭再折返)
+        function createFixedPatrolPath(startC, startR, config) {
+            const dirs = [
+                { dc: 1, dr: 0 }, { dc: -1, dr: 0 },
+                { dc: 0, dr: 1 }, { dc: 0, dr: -1 }
+            ];
+            let bestPath = [{ x: (startC + 0.5) * tileSize, y: (startR + 0.5) * tileSize }];
+
+            for (let d of dirs) {
+                let path = [];
+                let c = startC;
+                let r = startR;
+                // 沿著該方向最多走 6 格，直到撞牆為止
+                while (
+                    r > 0 && r < config.rows - 1 &&
+                    c > 0 && c < config.cols - 1 &&
+                    maze[r][c] === 0 &&
+                    path.length < 7
+                ) {
+                    path.push({ x: (c + 0.5) * tileSize, y: (r + 0.5) * tileSize });
+                    c += d.dc;
+                    r += d.dr;
+                }
+                if (path.length > bestPath.length) {
+                    bestPath = path;
+                }
+            }
+
+            // 如果只有 1 格，嘗試轉彎找相鄰走道形成 L 型固定路線
+            if (bestPath.length === 1) {
+                for (let d of dirs) {
+                    let nc = startC + d.dc;
+                    let nr = startR + d.dr;
+                    if (nr > 0 && nr < config.rows - 1 && nc > 0 && nc < config.cols - 1 && maze[nr][nc] === 0) {
+                        bestPath.push({ x: (nc + 0.5) * tileSize, y: (nr + 0.5) * tileSize });
+                        break;
+                    }
+                }
+            }
+            return bestPath;
+        }
+
+        function initLevel(levelIdx) {
+            const config = LEVELS[levelIdx];
+            rockets = [];
+            bossProjectiles = [];
+            explosions = [];
+            boss = null;
+
+            const actionBtn = document.getElementById('btn-pulse');
+            const bossHud = document.getElementById('boss-hud');
+
+            // ==========================================
+            // 分支 A：第 3 關最終魔王競技場 (裝備火箭炮！)
+            // ==========================================
+            if (config.type === 'BOSS') {
+                player.hasRocketLauncher = true;
+                player.rocketCooldown = 0;
+                player.battery = 100;
+                player.keys = 3;
+
+                // 建立四周為牆壁、內部寬闊且有 4 根掩體石柱的魔王競技場
+                maze = Array.from({ length: config.rows }, (_, r) =>
+                    Array.from({ length: config.cols }, (_, c) => {
+                        if (r === 0 || r === config.rows - 1 || c === 0 || c === config.cols - 1) return 1;
+                        // 四根對稱掩體柱子，方便玩家躲避魔王彈幕
+                        if ((r === 4 || r === config.rows - 5) && (c === 5 || c === config.cols - 6)) return 1;
+                        return 0;
+                    })
+                );
+
+                // 玩家出生在左側安全區
+                player.x = 2.5 * tileSize;
+                player.y = (config.rows / 2) * tileSize;
+                player.angle = 0;
+
+                // 生成深淵夢魘魔王在右側
+                boss = {
+                    x: (config.cols - 3.5) * tileSize,
+                    y: (config.rows / 2) * tileSize,
+                    radius: 26,
+                    hp: 100,
+                    maxHp: 100,
+                    speed: 1.5,
+                    shootTimer: 90,
+                    dashTimer: 220,
+                    vx: 0,
+                    vy: 1.5,
+                    hitFlash: 0
+                };
+
+                // 場地四周放置補充電池 (提供手電筒與火箭炮能量)
+                items = [
+                    { type: 'battery', x: 2.5 * tileSize, y: 2.5 * tileSize, collected: false },
+                    { type: 'battery', x: 2.5 * tileSize, y: (config.rows - 2.5) * tileSize, collected: false },
+                    { type: 'battery', x: (config.cols - 2.5) * tileSize, y: 2.5 * tileSize, collected: false },
+                    { type: 'battery', x: (config.cols - 2.5) * tileSize, y: (config.rows - 2.5) * tileSize, collected: false }
+                ];
+
+                ghosts = [];
+                exitDoor = { x: -999, y: -999, open: false };
+
+                // 切換 UI 為火箭炮模式與魔王血條
+                actionBtn.textContent = '🚀 發射火箭炮';
+                actionBtn.classList.add('rocket-btn');
+                bossHud.classList.remove('hidden');
+                updateHUD();
+                return;
+            }
+
+            // ==========================================
+            // 分支 B：第 1~2 關一般迷宮 (幽靈採用固定巡邏路線)
+            // ==========================================
+            player.hasRocketLauncher = false;
+            actionBtn.textContent = '⚡ 強光';
+            actionBtn.classList.remove('rocket-btn');
+            bossHud.classList.add('hidden');
+
+            maze = generateMaze(config.cols, config.rows);
+
+            // 重置玩家位置在左上角 (1, 1)
+            player.x = 1.5 * tileSize;
+            player.y = 1.5 * tileSize;
+            player.keys = 0;
+            player.invulnerable = 0;
+            player.pulseRadius = 0;
+            player.battery = Math.max(player.battery, 85);
+
+            // 找出所有空地座標
+            let emptyCells = [];
+            for (let r = 1; r < config.rows - 1; r++) {
+                for (let c = 1; c < config.cols - 1; c++) {
+                    if (maze[r][c] === 0 && (r > 3 || c > 3)) {
+                        emptyCells.push({ c, r });
+                    }
+                }
+            }
+            emptyCells.sort(() => Math.random() - 0.5);
+
+            // 設定逃生出口
+            emptyCells.sort((a, b) => (b.c + b.r) - (a.c + a.r));
+            const exitCell = emptyCells.shift();
+            exitDoor = {
+                x: (exitCell.c + 0.5) * tileSize,
+                y: (exitCell.r + 0.5) * tileSize,
+                open: false
+            };
+
+            emptyCells.sort(() => Math.random() - 0.5);
+
+            // 放置 3 把鑰匙
+            items = [];
+            for (let i = 0; i < 3; i++) {
+                const cell = emptyCells.pop();
+                items.push({
+                    type: 'key',
+                    x: (cell.c + 0.5) * tileSize,
+                    y: (cell.r + 0.5) * tileSize,
+                    collected: false
+                });
+            }
+
+            // 放置補充電池
+            for (let i = 0; i < config.batteries; i++) {
+                const cell = emptyCells.pop();
+                if (cell) {
+                    items.push({
+                        type: 'battery',
+                        x: (cell.c + 0.5) * tileSize,
+                        y: (cell.r + 0.5) * tileSize,
+                        collected: false
+                    });
+                }
+            }
+
+            // 生成「固定巡邏路線」的幽靈
+            ghosts = [];
+            for (let i = 0; i < config.ghosts; i++) {
+                const cell = emptyCells.pop();
+                if (cell) {
+                    const patrolPath = createFixedPatrolPath(cell.c, cell.r, config);
+                    ghosts.push({
+                        x: patrolPath[0].x,
+                        y: patrolPath[0].y,
+                        path: patrolPath,      // 固定的巡邏節點陣列
+                        pathIdx: 0,            // 目前目標節點索引
+                        pathDir: 1,            // 1 為前進，-1 為折返
+                        speed: config.ghostSpeed,
+                        stunTimer: 0
+                    });
+                }
+            }
+
+            updateHUD();
+        }
+
+        /* ============================================================================
+           5. 提示訊息與 UI 更新
+           ============================================================================ */
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.style.opacity = 1;
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.style.opacity = 0;
+            }, 2800);
+        }
+
+        function updateHUD() {
+            document.getElementById('level-display').textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+            const objBox = document.getElementById('objective-box');
+            if (player.hasRocketLauncher) {
+                objBox.innerHTML = `<span>🚀 武器:</span><span style="color: #fb923c;">重型火箭炮</span>`;
+            } else {
+                objBox.innerHTML = `<span>🔑 鑰匙:</span><span id="key-display" style="color: #facc15;">${player.keys} / 3</span>`;
+            }
+            
+            // 更新理智愛心
+            let hearts = '';
+            for (let i = 0; i < 3; i++) {
+                hearts += i < player.health ? '❤️' : '🖤';
+            }
+            document.getElementById('health-display').textContent = hearts;
+
+            // 更新手電筒電量條
+            const bar = document.getElementById('battery-bar');
+            bar.style.width = `${Math.max(0, player.battery)}%`;
+            if (player.battery < 25) {
+                bar.style.background = '#ef4444';
+            } else if (player.battery < 50) {
+                bar.style.background = '#f97316';
+            } else {
+                bar.style.background = 'linear-gradient(90deg, #eab308, #fef08a)';
+            }
+
+            // 更新魔王血條
+            if (boss) {
+                const hpPercent = Math.max(0, (boss.hp / boss.maxHp) * 100);
+                document.getElementById('boss-hp-bar').style.width = `${hpPercent}%`;
+            }
+        }
+
+        /* ============================================================================
+           6. 遊戲狀態控制 (開始、下一關、失敗、勝利)
+           ============================================================================ */
+        function hideAllOverlays() {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+        }
+
+        function startGame() {
+            sfx.init();
+            hideAllOverlays();
+            document.getElementById('jumpscare-overlay').classList.add('hidden');
+            currentLevelIdx = 0;
+            player.health = 3;
+            player.battery = 100;
+            initLevel(currentLevelIdx);
+            gameState = 'PLAYING';
+
+            canvas.focus();
+            document.getElementById('game-wrapper').focus();
+
+            showToast("觀察幽靈的固定巡邏路線，收集 3 把鑰匙逃脫！");
+        }
+
+        function nextLevel() {
+            hideAllOverlays();
+            currentLevelIdx++;
+            initLevel(currentLevelIdx);
+            gameState = 'PLAYING';
+            canvas.focus();
+            if (LEVELS[currentLevelIdx].type === 'BOSS') {
+                showToast("🔥 最終決戰！你已裝備【重型火箭炮】，按空白鍵轟飛魔王！");
+            } else {
+                showToast(`第 ${currentLevelIdx + 1} 層：幽靈巡邏速度變快了，小心觀察路線！`);
+            }
+        }
+
+        function triggerGameOver(reason) {
+            gameState = 'GAMEOVER';
+            document.getElementById('gameover-reason').textContent = reason;
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        /* ============================================================================
+           Jumpscare 突發驚嚇動畫繪製與觸發邏輯
+           ============================================================================ */
+        let jumpscareAnimId = null;
+
+        function drawJumpscareFace(jCanvas, progress) {
+            const jCtx = jCanvas.getContext('2d');
+            const w = jCanvas.width = window.innerWidth;
+            const h = jCanvas.height = window.innerHeight;
+
+            jCtx.clearRect(0, 0, w, h);
+
+            // 隨機色差偏移量 (Glitch / Chromatic Aberration)
+            const glitchX = (Math.random() - 0.5) * 35;
+            const glitchY = (Math.random() - 0.5) * 25;
+            // 臉部隨時間急劇放大撲向螢幕
+            const scale = 0.85 + progress * 0.65 + (Math.random() * 0.1);
+
+            const drawFaceLayer = (offsetX, offsetY, colorTint, alpha) => {
+                jCtx.save();
+                jCtx.translate(w / 2 + offsetX, h / 2 + offsetY);
+                jCtx.scale(scale, scale);
+                jCtx.globalAlpha = alpha;
+
+                const faceRadius = Math.min(w, h) * 0.36;
+
+                // 1. 扭曲蒼白的鬼臉輪廓
+                jCtx.fillStyle = colorTint;
+                jCtx.beginPath();
+                jCtx.ellipse(0, -faceRadius * 0.05, faceRadius * 0.78, faceRadius * 1.05, 0, 0, Math.PI * 2);
+                jCtx.fill();
+
+                // 2. 深陷發黑的眼窩
+                jCtx.fillStyle = '#050505';
+                jCtx.beginPath();
+                jCtx.ellipse(-faceRadius * 0.3, -faceRadius * 0.22, faceRadius * 0.22, faceRadius * 0.26, -0.15, 0, Math.PI * 2);
+                jCtx.ellipse(faceRadius * 0.3, -faceRadius * 0.22, faceRadius * 0.22, faceRadius * 0.26, 0.15, 0, Math.PI * 2);
+                jCtx.fill();
+
+                // 3. 恐怖發光瞳孔 (紅白閃爍)
+                jCtx.fillStyle = Math.random() > 0.3 ? '#ef4444' : '#ffffff';
+                jCtx.shadowColor = '#ff0000';
+                jCtx.shadowBlur = 25;
+                jCtx.beginPath();
+                jCtx.arc(-faceRadius * 0.3, -faceRadius * 0.22, faceRadius * 0.06, 0, Math.PI * 2);
+                jCtx.arc(faceRadius * 0.3, -faceRadius * 0.22, faceRadius * 0.06, 0, Math.PI * 2);
+                jCtx.fill();
+                jCtx.shadowBlur = 0;
+
+                // 4. 詭異空洞的鼻孔
+                jCtx.fillStyle = '#09090b';
+                jCtx.beginPath();
+                jCtx.ellipse(-faceRadius * 0.06, faceRadius * 0.05, faceRadius * 0.035, faceRadius * 0.08, 0.2, 0, Math.PI * 2);
+                jCtx.ellipse(faceRadius * 0.06, faceRadius * 0.05, faceRadius * 0.035, faceRadius * 0.08, -0.2, 0, Math.PI * 2);
+                jCtx.fill();
+
+                // 5. 撕裂張開的血盆大口
+                jCtx.fillStyle = '#180202';
+                jCtx.beginPath();
+                jCtx.ellipse(0, faceRadius * 0.45, faceRadius * 0.42, faceRadius * 0.48, 0, 0, Math.PI * 2);
+                jCtx.fill();
+                jCtx.lineWidth = 6;
+                jCtx.strokeStyle = '#7f1d1d';
+                jCtx.stroke();
+
+                // 6. 參差不齊的尖銳利齒 (上下排)
+                jCtx.fillStyle = '#f8fafc';
+                const teethCount = 9;
+                for (let i = 0; i < teethCount; i++) {
+                    const tRatio = (i / (teethCount - 1)) * 2 - 1; // -1 到 1
+                    const tx = tRatio * faceRadius * 0.34;
+                    const archY = Math.sqrt(Math.max(0, 1 - tRatio * tRatio)) * faceRadius * 0.38;
+
+                    // 上排尖牙
+                    jCtx.beginPath();
+                    jCtx.moveTo(tx - 10, faceRadius * 0.45 - archY);
+                    jCtx.lineTo(tx + 10, faceRadius * 0.45 - archY);
+                    jCtx.lineTo(tx + (Math.random() - 0.5) * 6, faceRadius * 0.45 - archY + 35 + Math.random() * 15);
+                    jCtx.closePath();
+                    jCtx.fill();
+
+                    // 下排尖牙
+                    jCtx.beginPath();
+                    jCtx.moveTo(tx - 10, faceRadius * 0.45 + archY);
+                    jCtx.lineTo(tx + 10, faceRadius * 0.45 + archY);
+                    jCtx.lineTo(tx + (Math.random() - 0.5) * 6, faceRadius * 0.45 + archY - 35 - Math.random() * 15);
+                    jCtx.closePath();
+                    jCtx.fill();
+                }
+
+                jCtx.restore();
+            };
+
+            // 繪製 RGB 色差殘影層 (增加數位干擾恐怖感)
+            drawFaceLayer(glitchX * 1.5, glitchY, 'rgba(255, 0, 0, 0.7)', 0.65);
+            drawFaceLayer(-glitchX * 1.5, -glitchY, 'rgba(0, 255, 255, 0.7)', 0.65);
+            // 繪製主鬼臉層
+            drawFaceLayer(glitchX * 0.3, glitchY * 0.3, '#cbd5e1', 0.95);
+
+            // 隨機雜訊橫條 (Glitch Bars)
+            for (let i = 0; i < 8; i++) {
+                jCtx.fillStyle = Math.random() > 0.5 ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255, 255, 255, 0.3)';
+                jCtx.fillRect(0, Math.random() * h, w, Math.random() * 18 + 2);
+            }
+        }
+
+        function triggerJumpscare() {
+            if (gameState === 'JUMPSCARE') return;
+            gameState = 'JUMPSCARE';
+
+            // 播放恐怖尖叫音效
+            sfx.playJumpscare();
+
+            const overlay = document.getElementById('jumpscare-overlay');
+            const jCanvas = document.getElementById('jumpscare-canvas');
+            overlay.classList.remove('hidden');
+
+            const startTime = performance.now();
+            const duration = 1200; // 1.2 秒驚嚇動畫
+
+            function animateJumpscare(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / duration);
+
+                drawJumpscareFace(jCanvas, progress);
+
+                if (elapsed < duration) {
+                    jumpscareAnimId = requestAnimationFrame(animateJumpscare);
+                } else {
+                    // 1.2 秒結束後關閉驚嚇畫面，平滑切換至 Game Over 畫面
+                    overlay.classList.add('hidden');
+                    triggerGameOver("暗影幽靈在黑暗中撲向了你……");
+                }
+            }
+
+            jumpscareAnimId = requestAnimationFrame(animateJumpscare);
+        }
+
+        // 空白鍵 / 動作按鈕：一般關卡釋放強光脈衝，魔王關發射火箭炮！
+        function triggerAction() {
+            if (gameState !== 'PLAYING') return;
+
+            // 魔王關：發射高爆火箭炮
+            if (player.hasRocketLauncher) {
+                if (player.rocketCooldown > 0) return;
+                if (player.battery < 6) {
+                    showToast("⚠️ 能量不足！快撿取角落的綠色電池！");
+                    return;
+                }
+                player.battery -= 6;
+                player.rocketCooldown = 22; // 射擊冷卻約 0.36 秒
+                sfx.playRocketShoot();
+                updateHUD();
+
+                rockets.push({
+                    x: player.x + Math.cos(player.angle) * 18,
+                    y: player.y + Math.sin(player.angle) * 18,
+                    vx: Math.cos(player.angle) * 7.5,
+                    vy: Math.sin(player.angle) * 7.5,
+                    angle: player.angle,
+                    life: 120
+                });
+                return;
+            }
+
+            // 一般迷宮關：釋放強光脈衝 (定身幽靈)
+            if (player.battery <= 15) {
+                showToast("⚠️ 電量不足，無法使用強光脈衝！");
+                return;
+            }
+            player.battery -= 15;
+            player.pulseRadius = 10;
+            sfx.playPulse();
+            updateHUD();
+
+            // 定身半徑 160px 內的幽靈 4 秒
+            ghosts.forEach(g => {
+                const dist = Math.hypot(g.x - player.x, g.y - player.y);
+                if (dist < 160) {
+                    g.stunTimer = 240; // 60fps * 4秒
+                }
+            });
+            showToast("⚡ 強光脈衝！附近的幽靈被定身了！");
+        }
+
+        /* ============================================================================
+           7. 碰撞偵測與物理移動
+           ============================================================================ */
+        // 檢查圓形與迷宮牆壁是否碰撞
+        function checkWallCollision(nx, ny, radius) {
+            const config = LEVELS[currentLevelIdx];
+            // 檢查圓形外圍四個端點所在的格子
+            const points = [
+                { x: nx - radius, y: ny - radius },
+                { x: nx + radius, y: ny - radius },
+                { x: nx - radius, y: ny + radius },
+                { x: nx + radius, y: ny + radius }
+            ];
+
+            for (let pt of points) {
+                let col = Math.floor(pt.x / tileSize);
+                let row = Math.floor(pt.y / tileSize);
+                if (row < 0 || row >= config.rows || col < 0 || col >= config.cols || maze[row][col] === 1) {
+                    return true; // 撞牆
+                }
+            }
+            return false;
+        }
+
+        /* ============================================================================
+           8. 遊戲主邏輯更新 (每幀執行)
+           ============================================================================ */
+        function update() {
+            if (gameState !== 'PLAYING') return;
+
+            if (player.rocketCooldown > 0) player.rocketCooldown--;
+
+            // 1. 處理玩家移動 (支援方向鍵與 WASD)
+            let dx = 0, dy = 0;
+            if (isMovingUp()) dy -= 1;
+            if (isMovingDown()) dy += 1;
+            if (isMovingLeft()) dx -= 1;
+            if (isMovingRight()) dx += 1;
+
+            if (dx !== 0 || dy !== 0) {
+                // 正規化斜向移動速度
+                const len = Math.hypot(dx, dy);
+                dx = (dx / len) * player.speed;
+                dy = (dy / len) * player.speed;
+
+                // 更新面朝角度 (平滑轉向)
+                player.angle = Math.atan2(dy, dx);
+
+                // 分軸進行碰撞檢測，讓貼牆滑行更順暢
+                if (!checkWallCollision(player.x + dx, player.y, player.radius)) {
+                    player.x += dx;
+                }
+                if (!checkWallCollision(player.x, player.y + dy, player.radius)) {
+                    player.y += dy;
+                }
+
+                // 腳步聲節奏
+                player.stepTimer++;
+                if (player.stepTimer > 18) {
+                    sfx.playStep();
+                    player.stepTimer = 0;
+                }
+            }
+
+            // 2. 手電筒電量緩慢消耗 (魔王關消耗速度減半，讓玩家專心戰鬥)
+            const drainRate = player.hasRocketLauncher ? 0.012 : 0.025;
+            player.battery -= drainRate;
+            if (player.battery <= 0) {
+                player.battery = 0;
+                updateHUD();
+                sfx.playHurt();
+                triggerGameOver("手電筒與武器的電力完全耗盡，你被無盡的黑暗吞噬了……");
+                return;
+            }
+            updateHUD();
+
+            // 隨機恐怖閃爍效果
+            if (Math.random() < (player.battery < 30 ? 0.08 : 0.015)) {
+                flickerAlpha = Math.random() * 0.45;
+            } else {
+                flickerAlpha *= 0.8;
+            }
+
+            // 強光脈衝擴散動畫
+            if (player.pulseRadius > 0) {
+                player.pulseRadius += 8;
+                if (player.pulseRadius > 160) player.pulseRadius = 0;
+            }
+
+            if (player.invulnerable > 0) player.invulnerable--;
+
+            // 3. 檢查道具收集 (鑰匙與電池)
+            items.forEach(item => {
+                if (!item.collected) {
+                    const dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < player.radius + 14) {
+                        item.collected = true;
+                        if (item.type === 'key') {
+                            player.keys++;
+                            sfx.playKey();
+                            if (player.keys >= 3) {
+                                exitDoor.open = true;
+                                showToast("🔓 鑰匙已集齊！逃生大門已開啟！");
+                            } else {
+                                showToast(`🔑 獲得古老鑰匙！(${player.keys}/3)`);
+                            }
+                        } else if (item.type === 'battery') {
+                            player.battery = Math.min(100, player.battery + 40);
+                            sfx.playBattery();
+                            showToast("🔋 獲得高能電池！電量 +40%");
+                        }
+                        updateHUD();
+                    }
+                }
+            });
+
+            // 4. 一般迷宮關卡：檢查出口與固定路線幽靈
+            if (!player.hasRocketLauncher) {
+                const distToExit = Math.hypot(player.x - exitDoor.x, player.y - exitDoor.y);
+                if (distToExit < player.radius + 15) {
+                    if (exitDoor.open) {
+                        sfx.playWin();
+                        gameState = 'LEVEL_CLEAR';
+                        const nextBtn = document.getElementById('next-level-btn');
+                        const levelMsg = document.getElementById('level-msg');
+                        if (LEVELS[currentLevelIdx + 1].type === 'BOSS') {
+                            levelMsg.textContent = "前方傳來令人窒息的壓迫感……你在門旁撿到了一把【重型火箭炮】！準備迎接最終魔王！";
+                            nextBtn.textContent = "🚀 拿起火箭炮迎戰魔王";
+                        } else {
+                            levelMsg.textContent = "你打開了沉重的大門，通往更深處的樓梯正等著你……";
+                            nextBtn.textContent = "前往下一層";
+                        }
+                        document.getElementById('level-screen').classList.remove('hidden');
+                        return;
+                    } else if (Math.random() < 0.05) {
+                        showToast(`🚪 門鎖住了！還需要 ${3 - player.keys} 把鑰匙。`);
+                    }
+                }
+
+                // 更新「固定路線」巡邏幽靈 (嚴格沿著設定好的 path 節點來回巡邏，不會隨機亂跑)
+                ghosts.forEach(g => {
+                    if (g.stunTimer > 0) {
+                        g.stunTimer--;
+                        return;
+                    }
+
+                    if (g.path.length > 1) {
+                        const target = g.path[g.pathIdx];
+                        const dxPath = target.x - g.x;
+                        const dyPath = target.y - g.y;
+                        const distToTarget = Math.hypot(dxPath, dyPath);
+
+                        if (distToTarget <= g.speed) {
+                            // 抵達目前節點，切換到下一個固定節點
+                            g.x = target.x;
+                            g.y = target.y;
+                            g.pathIdx += g.pathDir;
+                            if (g.pathIdx >= g.path.length) {
+                                g.pathIdx = g.path.length - 2;
+                                g.pathDir = -1;
+                            } else if (g.pathIdx < 0) {
+                                g.pathIdx = 1;
+                                g.pathDir = 1;
+                            }
+                        } else {
+                            // 穩定朝目標節點前進
+                            g.x += (dxPath / distToTarget) * g.speed;
+                            g.y += (dyPath / distToTarget) * g.speed;
+                        }
+                    }
+
+                    // 檢查幽靈是否抓到玩家 -> 觸發全螢幕 Jumpscare！
+                    const distToPlayer = Math.hypot(player.x - g.x, player.y - g.y);
+                    if (distToPlayer < player.radius + 11) {
+                        triggerJumpscare();
+                        return;
+                    }
+                });
+            }
+
+            // 5. 最終魔王關卡：火箭炮飛行、爆炸、魔王 AI 與暗影彈幕
+            if (player.hasRocketLauncher && boss) {
+                // 更新火箭炮彈道
+                for (let i = rockets.length - 1; i >= 0; i--) {
+                    let r = rockets[i];
+                    r.x += r.vx;
+                    r.y += r.vy;
+                    r.life--;
+
+                    // 檢查是否擊中魔王
+                    const distToBoss = Math.hypot(r.x - boss.x, r.y - boss.y);
+                    if (distToBoss < boss.radius + 10) {
+                        sfx.playExplosion();
+                        explosions.push({ x: r.x, y: r.y, radius: 10, maxRadius: 65, alpha: 1 });
+                        boss.hp -= 12.5; // 約 8 發火箭炮可擊敗魔王
+                        boss.hitFlash = 10;
+                        rockets.splice(i, 1);
+                        updateHUD();
+
+                        if (boss.hp <= 0) {
+                            sfx.playWin();
+                            document.getElementById('boss-hud').classList.add('hidden');
+                            gameState = 'VICTORY';
+                            document.getElementById('victory-screen').classList.remove('hidden');
+                            return;
+                        }
+                        continue;
+                    }
+
+                    // 撞牆或超時爆炸
+                    if (checkWallCollision(r.x, r.y, 4) || r.life <= 0) {
+                        sfx.playExplosion();
+                        explosions.push({ x: r.x, y: r.y, radius: 8, maxRadius: 45, alpha: 0.9 });
+                        rockets.splice(i, 1);
+                    }
+                }
+
+                // 更新爆炸動畫
+                for (let i = explosions.length - 1; i >= 0; i--) {
+                    let exp = explosions[i];
+                    exp.radius += 4;
+                    exp.alpha -= 0.06;
+                    if (exp.alpha <= 0) explosions.splice(i, 1);
+                }
+
+                // 更新魔王 AI
+                if (boss.hitFlash > 0) boss.hitFlash--;
+
+                // 魔王追蹤玩家移動
+                const angleToPlayer = Math.atan2(player.y - boss.y, player.x - boss.x);
+                const moveSpeed = boss.hp < 50 ? boss.speed * 1.35 : boss.speed; // 半血以下進入狂暴加速
+                const bvx = Math.cos(angleToPlayer) * moveSpeed;
+                const bvy = Math.sin(angleToPlayer) * moveSpeed;
+
+                if (!checkWallCollision(boss.x + bvx, boss.y, boss.radius * 0.75)) boss.x += bvx;
+                if (!checkWallCollision(boss.x, boss.y + bvy, boss.radius * 0.75)) boss.y += bvy;
+
+                // 魔王發射暗影火球彈幕
+                boss.shootTimer--;
+                if (boss.shootTimer <= 0) {
+                    const spreadCount = boss.hp < 50 ? 3 : 1; // 半血以下三連發散彈
+                    for (let s = 0; s < spreadCount; s++) {
+                        const offsetAngle = (s - (spreadCount - 1) / 2) * 0.25;
+                        const fireAngle = angleToPlayer + offsetAngle;
+                        bossProjectiles.push({
+                            x: boss.x,
+                            y: boss.y,
+                            vx: Math.cos(fireAngle) * 3.8,
+                            vy: Math.sin(fireAngle) * 3.8,
+                            radius: 8
+                        });
+                    }
+                    boss.shootTimer = boss.hp < 50 ? 75 : 105;
+                }
+
+                // 更新魔王暗影火球
+                for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+                    let bp = bossProjectiles[i];
+                    bp.x += bp.vx;
+                    bp.y += bp.vy;
+
+                    if (checkWallCollision(bp.x, bp.y, 4)) {
+                        bossProjectiles.splice(i, 1);
+                        continue;
+                    }
+
+                    // 火球擊中玩家扣除 1 顆理智愛心 (扣光則觸發 Jumpscare)
+                    if (Math.hypot(bp.x - player.x, bp.y - player.y) < player.radius + bp.radius) {
+                        bossProjectiles.splice(i, 1);
+                        if (player.invulnerable <= 0) {
+                            player.health--;
+                            player.invulnerable = 75;
+                            sfx.playHurt();
+                            updateHUD();
+                            if (player.health <= 0) {
+                                triggerJumpscare();
+                                return;
+                            } else {
+                                showToast("💥 被魔王的暗影火球擊中！快躲在石柱後面！");
+                            }
+                        }
+                    }
+                }
+
+                // 直接撞到魔王本體 -> 立刻觸發 Jumpscare！
+                if (Math.hypot(player.x - boss.x, player.y - boss.y) < player.radius + boss.radius - 4) {
+                    triggerJumpscare();
+                    return;
+                }
+            }
+        }
+
+        /* ============================================================================
+           9. 畫面渲染 (包含戰爭迷霧與手電筒扇形光束)
+           ============================================================================ */
+        function draw() {
+            const config = LEVELS[currentLevelIdx];
+
+            // 清空背景為純黑
+            ctx.fillStyle = '#020306';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if (gameState === 'START') return;
+
+            // 計算攝影機偏移，讓玩家保持在畫面正中央
+            const camX = canvas.width / 2 - player.x;
+            const camY = canvas.height / 2 - player.y;
+
+            ctx.save();
+            ctx.translate(camX, camY);
+
+            // 1. 繪製迷宮地板、實體牆壁與「隱藏可行走的幻影牆」
+            const playerCol = Math.floor(player.x / tileSize);
+            const playerRow = Math.floor(player.y / tileSize);
+
+            for (let r = 0; r < config.rows; r++) {
+                for (let c = 0; c < config.cols; c++) {
+                    const x = c * tileSize;
+                    const y = r * tileSize;
+                    const cell = maze[r][c];
+
+                    if (cell === 1) {
+                        // 實體牆壁 (不可通過)
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(x, y, tileSize, tileSize);
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x, y, tileSize, tileSize);
+                    } else if (cell === 2) {
+                        // 隱藏可行走的幻影牆：先畫底層地板
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(x, y, tileSize, tileSize);
+
+                        // 玩家靠近或走入時，幻影牆會變得半透明並顯現虛線裂縫提示！
+                        const distCells = Math.hypot(c - playerCol, r - playerRow);
+                        const isRevealed = distCells <= 1.6;
+                        ctx.fillStyle = isRevealed ? 'rgba(30, 41, 59, 0.32)' : 'rgba(30, 41, 59, 0.92)';
+                        ctx.fillRect(x, y, tileSize, tileSize);
+
+                        ctx.save();
+                        ctx.strokeStyle = isRevealed ? 'rgba(56, 189, 248, 0.55)' : 'rgba(148, 163, 184, 0.16)';
+                        ctx.lineWidth = 1.5;
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+                        ctx.restore();
+                    } else {
+                        // 一般地板紋理
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(x, y, tileSize, tileSize);
+                        ctx.strokeStyle = 'rgba(30, 41, 59, 0.3)';
+                        ctx.strokeRect(x, y, tileSize, tileSize);
+                    }
+                }
+            }
+
+            // 2. 繪製逃生大門 (一般關卡)
+            if (!player.hasRocketLauncher) {
+                ctx.fillStyle = exitDoor.open ? '#22c55e' : '#991b1b';
+                ctx.beginPath();
+                ctx.arc(exitDoor.x, exitDoor.y, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(exitDoor.open ? '🚪' : '🔒', exitDoor.x, exitDoor.y);
+            }
+
+            // 3. 繪製鑰匙與電池
+            items.forEach(item => {
+                if (!item.collected) {
+                    ctx.font = '18px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(item.type === 'key' ? '🔑' : '🔋', item.x, item.y);
+                }
+            });
+
+            // 4. 繪製固定路線巡邏幽靈與它的巡邏軌跡虛線 (照亮時可見)
+            ghosts.forEach(g => {
+                if (g.path && g.path.length > 1) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(g.path[0].x, g.path[0].y);
+                    for (let i = 1; i < g.path.length; i++) {
+                        ctx.lineTo(g.path[i].x, g.path[i].y);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(g.x, g.y);
+                ctx.fillStyle = g.stunTimer > 0 ? 'rgba(56, 189, 248, 0.7)' : 'rgba(88, 28, 135, 0.85)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 12, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 4.5 繪製最終魔王本體 (照亮時可見細節)
+            if (boss) {
+                ctx.save();
+                ctx.translate(boss.x, boss.y);
+                ctx.fillStyle = boss.hitFlash > 0 ? '#ffffff' : '#3b0764';
+                ctx.beginPath();
+                ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#dc2626';
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 5. 繪製玩家角色 (以及魔王關的火箭炮武器！)
+            if (player.invulnerable % 10 < 5) {
+                ctx.save();
+                ctx.translate(player.x, player.y);
+
+                // 玩家身體
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // 如果裝備了火箭炮，畫出扛在肩上的火箭筒
+                if (player.hasRocketLauncher) {
+                    ctx.rotate(player.angle);
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(-6, 5, 24, 7);
+                    ctx.fillStyle = '#ef4444'; // 紅色火箭彈頭
+                    ctx.fillRect(16, 4, 5, 9);
+                }
+                ctx.restore();
+            }
+
+            // 繪製飛行中的火箭彈與尾焰
+            rockets.forEach(r => {
+                ctx.save();
+                ctx.translate(r.x, r.y);
+                ctx.rotate(r.angle);
+                // 尾焰
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(-8, 0, 5 + Math.random() * 3, 0, Math.PI * 2);
+                ctx.fill();
+                // 彈體
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-6, -3, 14, 6);
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.moveTo(8, -4);
+                ctx.lineTo(14, 0);
+                ctx.lineTo(8, 4);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 繪製爆炸特效
+            explosions.forEach(exp => {
+                ctx.save();
+                ctx.fillStyle = `rgba(249, 115, 22, ${exp.alpha})`;
+                ctx.beginPath();
+                ctx.arc(exp.x, exp.y, exp.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = `rgba(254, 240, 138, ${exp.alpha})`;
+                ctx.beginPath();
+                ctx.arc(exp.x, exp.y, exp.radius * 0.55, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 強光脈衝波紋特效
+            if (player.pulseRadius > 0) {
+                ctx.strokeStyle = `rgba(254, 240, 138, ${1 - player.pulseRadius / 160})`;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(player.x, player.y, player.pulseRadius, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+
+            // ========================================================================
+            // 6. 核心恐怖氛圍：手電筒扇形光束與全黑戰爭迷霧遮罩
+            // ========================================================================
+            const lightCanvas = document.createElement('canvas');
+            lightCanvas.width = canvas.width;
+            lightCanvas.height = canvas.height;
+            const lCtx = lightCanvas.getContext('2d');
+
+            // 魔王關稍亮一點點 (0.91) 方便躲避彈幕，一般關卡極暗 (0.96)
+            const darknessAlpha = player.hasRocketLauncher ? 0.90 : (0.96 + flickerAlpha * 0.04);
+            lCtx.fillStyle = `rgba(2, 3, 6, ${darknessAlpha})`;
+            lCtx.fillRect(0, 0, lightCanvas.width, lightCanvas.height);
+
+            lCtx.globalCompositeOperation = 'destination-out';
+
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+
+            // (A) 玩家周圍的微弱環境光
+            const ambientRadius = player.hasRocketLauncher ? 85 : 55;
+            const ambientGrad = lCtx.createRadialGradient(cx, cy, 5, cx, cy, ambientRadius);
+            ambientGrad.addColorStop(0, 'rgba(0,0,0,0.9)');
+            ambientGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            lCtx.fillStyle = ambientGrad;
+            lCtx.beginPath();
+            lCtx.arc(cx, cy, ambientRadius, 0, Math.PI * 2);
+            lCtx.fill();
+
+            // (B) 手電筒前方的扇形光束
+            const beamLength = (player.hasRocketLauncher ? 170 : 120) + (player.battery / 100) * 150;
+            const beamAngle = Math.PI / 4.0;
+
+            const coneGrad = lCtx.createRadialGradient(cx, cy, 10, cx, cy, beamLength);
+            coneGrad.addColorStop(0, `rgba(0,0,0,${1 - flickerAlpha})`);
+            coneGrad.addColorStop(0.7, `rgba(0,0,0,${0.6 - flickerAlpha * 0.5})`);
+            coneGrad.addColorStop(1, 'rgba(0,0,0,0)');
+
+            lCtx.fillStyle = coneGrad;
+            lCtx.beginPath();
+            lCtx.moveTo(cx, cy);
+            lCtx.arc(cx, cy, beamLength, player.angle - beamAngle, player.angle + beamAngle);
+            lCtx.closePath();
+            lCtx.fill();
+
+            // 將光照遮罩疊加回主畫布
+            ctx.drawImage(lightCanvas, 0, 0);
+
+            // 7. 恐怖細節：即使在黑暗中，幽靈發紅光的眼睛、魔王紅眼與暗影火球依然發光可見！
+            ctx.save();
+            ctx.translate(camX, camY);
+
+            ghosts.forEach(g => {
+                ctx.fillStyle = g.stunTimer > 0 ? '#38bdf8' : '#ef4444';
+                ctx.shadowColor = g.stunTimer > 0 ? '#38bdf8' : '#ef4444';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(g.x - 4, g.y - 2, 2, 0, Math.PI * 2);
+                ctx.arc(g.x + 4, g.y - 2, 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 黑暗中發光的魔王雙眼與暗影火球
+            if (boss) {
+                ctx.fillStyle = '#ef4444';
+                ctx.shadowColor = '#ff0000';
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.arc(boss.x - 9, boss.y - 6, 4.5, 0, Math.PI * 2);
+                ctx.arc(boss.x + 9, boss.y - 6, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 魔王發射的暗影火球
+                bossProjectiles.forEach(bp => {
+                    ctx.fillStyle = '#a855f7';
+                    ctx.shadowColor = '#d946ef';
+                    ctx.shadowBlur = 12;
+                    ctx.beginPath();
+                    ctx.arc(bp.x, bp.y, bp.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(bp.x, bp.y, bp.radius * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        /* ============================================================================
+           10. 遊戲主迴圈與視窗自適應
+           ============================================================================ */
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('game-wrapper');
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+        }
+
+        // 點擊遊戲畫面時自動聚焦，確保鍵盤移動有效
+        document.getElementById('game-wrapper').addEventListener('click', () => {
+            canvas.focus();
+        });
+
+        // 鍵盤事件監聽 (防止方向鍵與空白鍵捲動頁面)
+        window.addEventListener('keydown', e => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                e.preventDefault();
+            }
+            keysPressed[e.code] = true;
+            keysPressed[e.key] = true;
+
+            if (e.code === 'Space') {
+                triggerAction();
+            }
+        });
+        window.addEventListener('keyup', e => {
+            keysPressed[e.code] = false;
+            keysPressed[e.key] = false;
+        });
+
+        // 虛擬方向鍵綁定 (同時支援觸控 touchstart/touchend 與滑鼠 mousedown/mouseup)
+        function bindVirtualBtn(id, keyCode) {
+            const btn = document.getElementById(id);
+            const press = e => {
+                e.preventDefault();
+                keysPressed[keyCode] = true;
+            };
+            const release = e => {
+                e.preventDefault();
+                keysPressed[keyCode] = false;
+            };
+
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        }
+        bindVirtualBtn('btn-up', 'ArrowUp');
+        bindVirtualBtn('btn-down', 'ArrowDown');
+        bindVirtualBtn('btn-left', 'ArrowLeft');
+        bindVirtualBtn('btn-right', 'ArrowRight');
+
+        const pulseBtn = document.getElementById('btn-pulse');
+        pulseBtn.addEventListener('touchstart', e => {
+            e.preventDefault();
+            triggerAction();
+        }, { passive: false });
+        pulseBtn.addEventListener('mousedown', e => {
+            e.preventDefault();
+            triggerAction();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = () => {
+            resizeCanvas();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>
+```
+
+### ✨ 本次更新亮點
+1. **高能 Jumpscare 突發驚嚇系統**：
+   - **恐怖鬼臉繪製**：使用 Canvas 即時繪製撲向螢幕的猙獰鬼臉、發光血紅瞳孔與參差尖牙，並搭配 RGB 色差殘影（Glitch）與紅白高頻閃光。
+   - **合成恐怖尖叫**：透過 `Web Audio API` 即時運算多頻率失真振盪器與爆裂白噪音，製造出刺耳的非人尖叫聲（可隨時點擊右上角 🔊 靜音）。
+   - **流暢過場**：持續 1.2 秒的震動驚嚇後，會自動切換至失敗畫面並可一鍵「重新挑戰」。
+2. **移動控制全面強化**：
+   - 點擊「進入迷宮」時會自動鎖定鍵盤焦點並阻止瀏覽器捲動，同時支援 `WASD`、方向鍵以及畫面下方的虛擬方向鍵（滑鼠與觸控皆可按壓移動）。
